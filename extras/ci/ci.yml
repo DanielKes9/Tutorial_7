@@ -1,0 +1,67 @@
+# CI for the SkyDrop planner.
+# To install it, copy this file to .github/workflows/ci.yml
+#
+# CI (Continuous Integration): GitHub runs your checks on its own computer,
+# every time you push code or open a pull request.
+#
+# This file is a WORKFLOW: the instructions for GitHub.
+# A workflow has JOBS. A job is a list of STEPS that runs on one computer.
+# This workflow has three jobs, one after the other:
+#
+#   lint ──► unit (Python 3.10 and 3.12) ──► functional
+#
+# On a pull request, each job shows as a CHECK: a green ✓ or a red ✕.
+# Tutorial 3 had one job that did everything. Here a red ✕ tells you WHAT broke.
+name: CI
+
+# WHEN does the workflow run?
+on:
+  push:
+    branches: [ "main" ]        # when someone pushes to the branch main
+  pull_request:
+    branches: [ "main" ]        # when a pull request into main is opened or changed
+
+# The workflow may only READ your code. It cannot change it (safer).
+permissions:
+  contents: read
+
+jobs:
+  # JOB 1, lint: is the code written correctly?
+  # flake8 reads the code. It does not run it.
+  lint:
+    runs-on: ubuntu-latest              # the computer GitHub gives us: Linux
+    steps:                              # the steps run one after the other
+      - uses: actions/checkout@v6       # step 1: download your code to that computer ("uses" = a ready-made step)
+      - uses: astral-sh/setup-uv@v7     # step 2: install uv, the tool you use on your laptop
+      - run: uv sync --python 3.12      # step 3: set up Python 3.12, and install pytest and flake8 ("run" = a command)
+      - name: Lint with flake8
+        run: |
+          # stop on real errors: syntax errors and undefined names (as in Tutorial 3)
+          uv run flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+          # style problems are only reported, they do not fail the job
+          uv run flake8 . --count --exit-zero --statistics
+
+  # JOB 2, unit: run the unit tests.
+  unit:
+    needs: lint                         # "needs" = wait for lint. If lint failed, this job is skipped.
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:                           # MATRIX = run this job once for each value in the list below
+        python-version: [ "3.10", "3.12" ]   # so: once with Python 3.10, and once with Python 3.12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --python ${{ matrix.python-version }}    # same, with the Python version of this run
+      - name: Unit tests
+        run: uv run pytest tests/unit -v
+
+  # JOB 3, functional: run the whole program, like a user.
+  functional:
+    needs: unit                         # wait for both unit jobs. If one failed, this job is skipped.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --python 3.12
+      - name: Functional tests
+        run: uv run pytest tests/functional -v
