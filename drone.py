@@ -105,12 +105,17 @@ def plan_delivery(distance_km, payload_kg, headwind_ms=0.0):
 def max_distance_km(payload_kg, headwind_ms=0.0):
     """How far can the drone go, at most, and still have a feasible delivery? In km.
 
-    Not written yet. In class: write the tests for SC6 first (docs/spec.md),
-    watch them fail, then let the agent write this function.
-
     Rule: SC6 (the longest delivery).
     """
-    raise NotImplementedError("SC6 is not implemented yet: write its tests first")
+    check_inputs(1.0, payload_kg, headwind_ms)
+
+    reserve_wh = RESERVE_FRACTION * BATTERY_WH
+    available_wh = BATTERY_WH - reserve_wh
+    energy_per_km = (
+        leg_energy_wh(1.0, payload_kg, headwind_ms)
+        + leg_energy_wh(1.0, 0.0, -headwind_ms)
+    )
+    return round(available_wh / energy_per_km, 2)
 
 
 def main(argv=None):
